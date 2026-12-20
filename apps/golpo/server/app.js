@@ -43,7 +43,7 @@ function cleanText(s, max) {
 
 function createApp(opts = {}) {
   const cfg = Object.assign({}, DEFAULTS, opts.config || {});
-  const store = opts.store || new Store(opts.dataFile || null);
+  const store = opts.store || new Store(); // memory only unless a loaded store is passed in
   const salt = opts.ipSalt || process.env.IP_SALT || crypto.randomBytes(16).toString('hex');
   const adminToken = opts.adminToken !== undefined ? opts.adminToken : process.env.ADMIN_TOKEN || '';
   // IP bans are off by default: mobile networks in Bangladesh put many people behind one IP.
@@ -236,8 +236,7 @@ function createApp(opts = {}) {
     const ban = { until: Date.now() + cfg.banLadderMs[level - 1], reason: REPORT_REASONS[top] || 'Community rules', level, at: Date.now() };
     store.setBan('u:' + reportedId, ban);
     if (ipBans && reportedIpHash) store.setBan('ip:' + reportedIpHash, ban);
-    if (store.data.users[reportedId]) store.data.users[reportedId].banCount = level;
-    store.save();
+    store.setBanCount(reportedId, level);
     // Kick every live socket of that user.
     const set = byUser.get(reportedId);
     if (set) {
@@ -495,23 +494,19 @@ function createApp(opts = {}) {
     });
   });
   app.post('/api/admin/report/:id/dismiss', adminOnly, (req, res) => {
-    const r = store.data.reports.find((x) => x.id === req.params.id);
-    if (!r) return res.status(404).json({ error: 'not found' });
-    r.status = 'dismissed';
-    store.save();
+    if (!store.setReportStatus(req.params.id, 'dismissed')) return res.status(404).json({ error: 'not found' });
     res.json({ ok: true });
   });
   app.post('/api/admin/appeal/:id', adminOnly, (req, res) => {
-    const a = store.data.appeals.find((x) => x.id === req.params.id);
-    if (!a) return res.status(404).json({ error: 'not found' });
     const accept = req.body && req.body.accept === true;
-    a.status = accept ? 'accepted' : 'rejected';
+    const a = store.setAppealStatus(req.params.id, accept ? 'accepted' : 'rejected');
+    if (!a) return res.status(404).json({ error: 'not found' });
     if (accept) {
+      // Lift the ban and the IP ban that came with it (same time stamp).
       const ban = store.data.bans[a.banKey];
       for (const [k, b] of Object.entries(store.data.bans)) if (ban && b.at === ban.at) store.clearBan(k);
       store.clearBan('u:' + a.userId);
     }
-    store.save();
     res.json({ ok: true });
   });
   app.post('/api/admin/unban', adminOnly, (req, res) => {
@@ -526,13 +521,12 @@ function createApp(opts = {}) {
     io,
     store,
     matcher,
-    close: () =>
-      new Promise((resolve) => {
-        clearInterval(tick);
-        io.close();
-        server.close(() => resolve());
-        if (store.file) store.flush();
-      }),
+    close: async () => {
+      clearInterval(tick);
+      io.close();
+      await new Promise((resolve) => server.close(() => resolve()));
+      await store.flush().catch(() => {});
+    },
   };
 }
 

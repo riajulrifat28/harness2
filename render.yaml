@@ -1,0 +1,25 @@
+# Render Blueprint for Golpo, the anonymous chat app in apps/golpo.
+# One-click deploy: https://render.com/deploy?repo=https://github.com/riajulrifat28/harness2
+# Steps and notes: apps/golpo/README.md ("Publish on Render").
+services:
+  - type: web
+    runtime: node
+    name: golpo
+    plan: free
+    region: singapore # closest Render region to Bangladesh
+    rootDir: apps/golpo # only changes in this folder trigger a deploy
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/stats
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_TOKEN # opens /admin; copy it from the service's Environment page
+        generateValue: true
+      - key: IP_SALT
+        generateValue: true
+      - key: DATABASE_URL # a free Neon Postgres connection string; keeps friends, blocks and bans
+        sync: false
