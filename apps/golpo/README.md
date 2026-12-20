@@ -28,6 +28,7 @@ npm test             # 19 tests: matching, safety helpers, and the socket server
 | Variable | What it does |
 | --- | --- |
 | `PORT` | Port to listen on (default 3000). |
+| `HOST` | Address to listen on. Use `127.0.0.1` for a local test so the server isn't reachable from your network. |
 | `ADMIN_TOKEN` | Turns on `/admin`. Without it, the moderation API refuses every request. |
 | `DATA_FILE` | Where the JSON store is written (default `data/store.json`). |
 | `TRUST_PROXY=1` | Use `X-Forwarded-For` for the client IP when running behind a proxy. |
