@@ -3,7 +3,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.OjanaSafety = api;
+  else root.GolpoSafety = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 

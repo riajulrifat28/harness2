@@ -1,11 +1,12 @@
-/* Ojana client. Everything the user types is put on the page with textContent, never as HTML. */
+/* Golpo client. Everything the user types is put on the page with textContent, never as HTML. */
 (function () {
   'use strict';
 
-  const S = window.OjanaSafety;
+  const S = window.GolpoSafety;
   const $ = (id) => document.getElementById(id);
   const DAY = 24 * 3600 * 1000;
   const SAVE_LIMIT_PER_DAY = 5;
+  const CODE_PREFIX = 'GOLPO1-'; // backup codes start with this
   const SUGGESTIONS = ['cricket', 'football', 'movies', 'music', 'anime', 'gaming', 'books', 'coding', 'travel', 'food', 'memes', 'study', 'photography', 'art', 'k-drama', 'fitness', 'poetry', 'tech', 'startups', 'pets'];
 
   // ---------- tiny DOM helper ----------
@@ -29,7 +30,7 @@
   const store = {
     get(key, fallback) {
       try {
-        const v = localStorage.getItem('ojana.' + key);
+        const v = localStorage.getItem('golpo.' + key);
         return v == null ? fallback : JSON.parse(v);
       } catch (e) {
         return fallback;
@@ -37,13 +38,13 @@
     },
     set(key, value) {
       try {
-        localStorage.setItem('ojana.' + key, JSON.stringify(value));
+        localStorage.setItem('golpo.' + key, JSON.stringify(value));
       } catch (e) {
         toast('Your browser storage is full or blocked.');
       }
     },
     del(key) {
-      try { localStorage.removeItem('ojana.' + key); } catch (e) {}
+      try { localStorage.removeItem('golpo.' + key); } catch (e) {}
     },
   };
 
@@ -118,14 +119,14 @@
   // ---------- theme & sound ----------
   function applyTheme(choice) {
     store.set('theme', choice);
-    try { localStorage.setItem('ojana.theme', choice); } catch (e) {}
+    try { localStorage.setItem('golpo.theme', choice); } catch (e) {}
     const dark = choice === 'dark' || (choice === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#14131f' : '#fbf7f0');
     document.querySelectorAll('[data-theme-choice]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === choice)));
   }
   function themeChoice() {
-    try { return localStorage.getItem('ojana.theme') || 'system'; } catch (e) { return 'system'; }
+    try { return localStorage.getItem('golpo.theme') || 'system'; } catch (e) { return 'system'; }
   }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (themeChoice() === 'system') applyTheme('system'); });
 
@@ -318,7 +319,7 @@
 
   // ---------- quick human check ----------
   function quickCheck() {
-    if (sessionStorage.getItem('ojana.human')) return Promise.resolve(true);
+    if (sessionStorage.getItem('golpo.human')) return Promise.resolve(true);
     const items = [['🌙', 'moon'], ['🌳', 'tree'], ['🐟', 'fish'], ['⚽', 'ball'], ['🍎', 'apple'], ['🚲', 'bicycle'], ['⭐', 'star'], ['☂️', 'umbrella']];
     const pick = items.sort(() => Math.random() - 0.5).slice(0, 4);
     const target = pick[Math.floor(Math.random() * 4)];
@@ -333,7 +334,7 @@
             onclick: () => {
               done = true;
               close();
-              if (name === target[1]) { sessionStorage.setItem('ojana.human', '1'); resolve(true); }
+              if (name === target[1]) { sessionStorage.setItem('golpo.human', '1'); resolve(true); }
               else { toast('That wasn\'t it. Try again.'); resolve(false); }
             },
           })))
@@ -811,7 +812,7 @@
     return decodeURIComponent(escape(atob(s)));
   }
   function backupCode() {
-    return 'OJ1-' + b64urlEncode(JSON.stringify({ u: me.userId, s: me.secret, f: friends().map((f) => [f.token, f.name, f.addedAt]) }));
+    return CODE_PREFIX + b64urlEncode(JSON.stringify({ u: me.userId, s: me.secret, f: friends().map((f) => [f.token, f.name, f.addedAt]) }));
   }
   $('showCode').addEventListener('click', () => {
     const box = $('codeBox');
@@ -829,8 +830,8 @@
     const raw = $('restoreInput').value.trim();
     let data;
     try {
-      if (!raw.startsWith('OJ1-')) throw new Error();
-      data = JSON.parse(b64urlDecode(raw.slice(4)));
+      if (!raw.startsWith(CODE_PREFIX)) throw new Error();
+      data = JSON.parse(b64urlDecode(raw.slice(CODE_PREFIX.length)));
       if (!data.u || !data.s || !Array.isArray(data.f)) throw new Error();
     } catch (err) {
       return toast('That code doesn\'t look right.');

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Ojana">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Golpo">
   <path d="M8 26c0-10 8-18 18-18s18 8 18 18-8 18-18 18c-3 0-5.8-.7-8.3-2L9 45l2.6-8.4C9.3 33.6 8 30 8 26z" fill="#F2A541"/>
   <path d="M56 38c0-9-7.2-16-16-16s-16 7-16 16 7.2 16 16 16c2.6 0 5-.6 7.2-1.7L55 55l-2.3-7.4C54.8 45 56 41.6 56 38z" fill="#2A9D8F" fill-opacity=".92"/>
   <circle cx="34" cy="38" r="2.6" fill="#fff"/><circle cx="40" cy="38" r="2.6" fill="#fff"/><circle cx="46" cy="38" r="2.6" fill="#fff"/>

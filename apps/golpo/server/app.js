@@ -76,7 +76,11 @@ function createApp(opts = {}) {
   const chats = new Map(); // socket.id -> chat
   const friendWaits = new Map(); // pairToken -> { userId, socketId, at }
 
+  // For local testing only: treat every visitor as being in this country.
+  const devCountry = String(opts.devCountry !== undefined ? opts.devCountry : process.env.DEV_COUNTRY || '').toUpperCase();
+
   function countryOf(socket, tz) {
+    if (/^[A-Z]{2}$/.test(devCountry)) return devCountry;
     const h = socket.handshake.headers;
     const c = h['cf-ipcountry'] || h['x-vercel-ip-country'] || h['x-country-code'] || h['cloudfront-viewer-country'];
     if (c && /^[A-Z]{2}$/i.test(c)) return c.toUpperCase();

@@ -1,7 +1,7 @@
 {
-  "name": "ojana",
+  "name": "golpo",
   "version": "1.0.0",
-  "description": "Ojana: anonymous, text-only random chat. No signup.",
+  "description": "Golpo: anonymous, text-only random chat. No signup.",
   "private": true,
   "type": "commonjs",
   "main": "server/index.js",

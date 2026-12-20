@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  let token = sessionStorage.getItem('ojana.admin') || '';
+  let token = sessionStorage.getItem('golpo.admin') || '';
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -21,7 +21,7 @@
       headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}),
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (res.status === 401) { sessionStorage.removeItem('ojana.admin'); $('panel').hidden = true; $('login').hidden = false; throw new Error('unauthorized'); }
+    if (res.status === 401) { sessionStorage.removeItem('golpo.admin'); $('panel').hidden = true; $('login').hidden = false; throw new Error('unauthorized'); }
     return res.json();
   }
 
@@ -54,7 +54,7 @@
   $('login').addEventListener('submit', (e) => {
     e.preventDefault();
     token = $('token').value;
-    sessionStorage.setItem('ojana.admin', token);
+    sessionStorage.setItem('golpo.admin', token);
     load().catch(() => { $('token').value = ''; $('token').placeholder = 'Wrong token'; });
   });
   if (token) load().catch(() => {});

@@ -7,7 +7,7 @@ const dataFile = process.env.DATA_FILE || path.join(__dirname, '..', 'data', 'st
 const { server, store } = createApp({ dataFile });
 
 server.listen(port, () => {
-  console.log(`Ojana is running on http://localhost:${port}`);
+  console.log(`Golpo is running on http://localhost:${port}`);
   if (!process.env.ADMIN_TOKEN) console.log('Admin page is off. Set ADMIN_TOKEN to turn it on.');
 });
 

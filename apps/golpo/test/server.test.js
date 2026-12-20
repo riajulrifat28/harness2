@@ -194,3 +194,13 @@ test('messages are rate limited', async (t) => {
   for (let i = 0; i < 4; i++) a.emit('msg', { text: 'm' + i });
   assert.strictEqual((await err).code, 'rate');
 });
+
+test('DEV_COUNTRY puts every visitor in that country for local testing', async (t) => {
+  const app = createApp({ config: { matchTickMs: 50 }, devCountry: 'bd' });
+  await new Promise((r) => app.server.listen(0, r));
+  const c = connect('http://localhost:' + app.server.address().port, { transports: ['websocket'], forceNew: true });
+  t.after(async () => { c.close(); await app.close(); });
+  await once(c, 'connect');
+  const hello = await new Promise((res) => c.emit('hello', { userId: rid(), secret: rid(), tz: 'Asia/Riyadh' }, res));
+  assert.strictEqual(hello.country, 'BD');
+});
