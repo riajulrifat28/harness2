@@ -7,8 +7,8 @@ const { createApp } = require('../server/app');
 
 const rid = () => crypto.randomBytes(18).toString('base64url');
 
-async function setup(t, config) {
-  const app = createApp({ config: Object.assign({ matchTickMs: 50 }, config), adminToken: 'secret-admin-token' });
+async function setup(t, config, opts) {
+  const app = createApp(Object.assign({ config: Object.assign({ matchTickMs: 50 }, config), adminToken: 'secret-admin-token' }, opts));
   await new Promise((r) => app.server.listen(0, r));
   const url = 'http://localhost:' + app.server.address().port;
   const clients = [];
@@ -203,4 +203,76 @@ test('DEV_COUNTRY puts every visitor in that country for local testing', async (
   await once(c, 'connect');
   const hello = await new Promise((res) => c.emit('hello', { userId: rid(), secret: rid(), tz: 'Asia/Riyadh' }, res));
   assert.strictEqual(hello.country, 'BD');
+});
+
+// The test runner swallows errors thrown inside socket handlers, but in production they
+// stop the process. Collect them so a test can assert there were none.
+function watchCrashes(t) {
+  const crashes = [];
+  const onCrash = (e) => crashes.push(e.message);
+  process.on('uncaughtException', onCrash);
+  t.after(() => process.off('uncaughtException', onCrash));
+  return crashes;
+}
+
+test('an empty hello does not take the server down', async (t) => {
+  const crashes = watchCrashes(t);
+  const { client, url } = await setup(t);
+  const c = connect(url, { transports: ['websocket'], forceNew: true });
+  t.after(() => c.close());
+  await once(c, 'connect');
+  c.emit('hello', null);
+  assert.strictEqual((await client()).hello.online, 1);
+  assert.deepStrictEqual(crashes, []);
+});
+
+test('an identity named after a built-in object property is rejected', async (t) => {
+  const { url } = await setup(t);
+  const c = connect(url, { transports: ['websocket'], forceNew: true });
+  t.after(() => c.close());
+  await once(c, 'connect');
+  const err = once(c, 'error_msg');
+  c.emit('hello', { userId: 'propertyIsEnumerable', secret: rid() });
+  assert.strictEqual((await err).code, 'bad_identity');
+});
+
+test('malformed events do not take the server down', async (t) => {
+  const crashes = watchCrashes(t);
+  const { client } = await setup(t);
+  const a = await client();
+  const b = await client();
+  const m = once(a, 'matched');
+  a.emit('find', {});
+  b.emit('find', {});
+  await m;
+  const x = { toString: null, valueOf: null }; // can't be turned into a string
+  const hostile = { text: x, note: x, reason: x, pairToken: x, mode: 'interests', interests: [x] };
+  for (const ev of ['msg', 'report', 'friend:talk', 'friend:cancel', 'friend:remove', 'appeal', 'find']) {
+    a.emit(ev, null);
+    a.emit(ev, hostile);
+  }
+  a.emit('friend:presence', [x], () => {});
+  // Events on one socket are handled in order, so this reply means all of the above were processed.
+  assert.deepStrictEqual(await ack(a, 'friend:presence', ['nope']), { nope: 'gone' });
+  assert.deepStrictEqual(crashes, []);
+});
+
+async function reportOnce(t, opts) {
+  const { client, app } = await setup(t, {}, opts);
+  const a = await client();
+  const b = await client();
+  const m = once(a, 'matched');
+  a.emit('find', {});
+  b.emit('find', {});
+  await m;
+  await ack(a, 'report', { reason: 'spam' });
+  return app.store.data.reports[0];
+}
+
+test('a report stores no IP hash when IP bans are off', async (t) => {
+  assert.strictEqual((await reportOnce(t, { ipBans: false })).reportedIpHash, null);
+});
+
+test('a report stores an IP hash when IP bans are on', async (t) => {
+  assert.match((await reportOnce(t, { ipBans: true })).reportedIpHash, /^[0-9a-f]{64}$/);
 });

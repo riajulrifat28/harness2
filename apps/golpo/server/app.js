@@ -263,6 +263,18 @@ function createApp(opts = {}) {
     };
     sockets.set(socket.id, sess);
 
+    // Anyone can send any payload, and an error thrown in a handler would stop the
+    // whole process. Drop the bad event instead.
+    function on(event, handler) {
+      socket.on(event, (...args) => {
+        try {
+          handler(...args);
+        } catch (err) {
+          console.error('[socket] dropped a bad event:', event, err.message);
+        }
+      });
+    }
+
     function needUser() {
       if (!sess.userId) {
         socket.emit('error_msg', { message: 'Not ready yet. Reload the page.' });
@@ -280,7 +292,7 @@ function createApp(opts = {}) {
       return false;
     }
 
-    socket.on('hello', (p = {}, ack) => {
+    on('hello', (p = {}, ack) => {
       if (sess.userId) return;
       if (!store.authenticate(p.userId, p.secret)) {
         socket.emit('error_msg', { message: 'Your saved identity was rejected. Restore it from your backup code, or reset it in Settings.', code: 'bad_identity' });
@@ -302,7 +314,7 @@ function createApp(opts = {}) {
       }
     });
 
-    socket.on('find', (prefs) => {
+    on('find', (prefs) => {
       if (!needUser() || guardBan()) return;
       if (chats.has(socket.id)) endChat(socket.id, 'next');
       matcher.remove(socket.id);
@@ -312,12 +324,12 @@ function createApp(opts = {}) {
       runMatcher();
     });
 
-    socket.on('cancel', () => {
+    on('cancel', () => {
       matcher.remove(socket.id);
       if (sess.state === 'waiting') sess.state = 'idle';
     });
 
-    socket.on('msg', (p = {}) => {
+    on('msg', (p = {}) => {
       const chat = chats.get(socket.id);
       if (!chat) return;
       const text = cleanText(p.text, cfg.maxMessageLength);
@@ -336,16 +348,16 @@ function createApp(opts = {}) {
       socket.emit('msg:sent', { id, cid: p.cid, at: now });
     });
 
-    socket.on('typing', (on) => {
+    on('typing', (on) => {
       const chat = chats.get(socket.id);
       if (chat) io.to(otherIn(chat, socket.id)).emit('typing', !!on);
     });
 
-    socket.on('leave', () => {
+    on('leave', () => {
       endChat(socket.id, 'left');
     });
 
-    socket.on('stay', () => {
+    on('stay', () => {
       const chat = chats.get(socket.id);
       if (!chat || chat.kind !== 'stranger') return;
       chat.stay.add(socket.id);
@@ -361,7 +373,7 @@ function createApp(opts = {}) {
       }
     });
 
-    socket.on('block', (_, ack) => {
+    on('block', (_, ack) => {
       const chat = chats.get(socket.id);
       if (!chat) return;
       const otherUser = chat.users[otherIn(chat, socket.id)];
@@ -371,7 +383,7 @@ function createApp(opts = {}) {
       if (typeof ack === 'function') ack({ ok: true });
     });
 
-    socket.on('report', (p = {}, ack) => {
+    on('report', (p = {}, ack) => {
       const chat = chats.get(socket.id);
       const reply = (x) => typeof ack === 'function' && ack(x);
       if (!chat) return reply({ ok: false });
@@ -392,14 +404,14 @@ function createApp(opts = {}) {
         note: cleanText(p.note, 300),
         reporterId: sess.userId,
         reportedId,
-        reportedIpHash: otherSess ? otherSess.ipHash : null,
+        reportedIpHash: ipBans && otherSess ? otherSess.ipHash : null, // only needed for IP bans
         transcript: transcript.map((m) => ({ who: m.from === sess.userId ? 'reporter' : 'reported', text: m.text, at: m.at })),
       });
       maybeBan(otherSess, reportedId, otherSess ? otherSess.ipHash : null);
       reply({ ok: true });
     });
 
-    socket.on('appeal', (p = {}, ack) => {
+    on('appeal', (p = {}, ack) => {
       const reply = (x) => typeof ack === 'function' && ack(x);
       const b = activeBan(sess);
       if (!b) return reply({ ok: false, error: 'You are not banned.' });
@@ -412,7 +424,7 @@ function createApp(opts = {}) {
     });
 
     // ---- friends --------------------------------------------------------
-    socket.on('friend:presence', (tokens, ack) => {
+    on('friend:presence', (tokens, ack) => {
       if (!needUser() || typeof ack !== 'function' || !Array.isArray(tokens)) return;
       const out = {};
       for (const t of tokens.slice(0, 200)) {
@@ -422,7 +434,7 @@ function createApp(opts = {}) {
       ack(out);
     });
 
-    socket.on('friend:talk', (p = {}, ack) => {
+    on('friend:talk', (p = {}, ack) => {
       const reply = (x) => typeof ack === 'function' && ack(x);
       if (!needUser() || guardBan()) return reply({ ok: false });
       const token = String(p.pairToken || '');
@@ -446,19 +458,19 @@ function createApp(opts = {}) {
       reply({ ok: true, connected: false, online: userOnline(otherUser), expiresIn: cfg.friendInviteMs });
     });
 
-    socket.on('friend:cancel', (p = {}) => {
+    on('friend:cancel', (p = {}) => {
       const w = friendWaits.get(String(p.pairToken || ''));
       if (w && w.socketId === socket.id) friendWaits.delete(String(p.pairToken));
     });
 
-    socket.on('friend:remove', (p = {}) => {
+    on('friend:remove', (p = {}) => {
       if (!needUser()) return;
       const token = String(p.pairToken || '');
       const other = store.pairOther(token, sess.userId);
       if (store.removePair(token, sess.userId) && other) emitToUser(other, 'friend:removed', { pairToken: token });
     });
 
-    socket.on('disconnect', () => {
+    on('disconnect', () => {
       matcher.remove(socket.id);
       endChat(socket.id, 'left');
       for (const [t, w] of friendWaits) if (w.socketId === socket.id) friendWaits.delete(t);
