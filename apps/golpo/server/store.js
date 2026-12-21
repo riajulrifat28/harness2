@@ -210,6 +210,7 @@ class Store {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(userId || '') || typeof secret !== 'string' || secret.length < 16) {
       return false;
     }
+    if (userId in Object.prototype) return false; // e.g. 'propertyIsEnumerable' would look like an existing user
     const h = Store.hash(secret);
     const u = this.data.users[userId];
     if (!u) {
